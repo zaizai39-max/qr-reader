@@ -14,7 +14,7 @@
       background: #f5f5f5;
     }
     #reader {
-      max-width: 280px;
+      max-width: 200px;
       margin: 20px auto;
       background: white;
     }
@@ -63,7 +63,7 @@ document.getElementById('startButton').addEventListener('click', async () => {
 
     await scanner.start(
       { facingMode: 'environment' },
-      { fps: 10, qrbox: { width: 180, height: 180 } },
+      { fps: 10, qrbox: { width: 150, height: 150 } },
       onScanSuccess
     );
 
@@ -248,7 +248,7 @@ async function onScanSuccess(decodedText) {
       background: #f5f5f5;
     }
     #reader {
-      max-width: 400px;
+      max-width: 200px;
       margin: 20px auto;
       background: white;
     }
