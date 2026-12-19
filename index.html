@@ -105,7 +105,7 @@ document.getElementById('startButton').addEventListener('click', async () => {
 
     await audioContext.resume();
 
-    // 起動時にテスト音を鳴らす
+    // 起動時のテスト音
     playBeep();
 
     scanner = new Html5Qrcode('reader');
@@ -134,11 +134,15 @@ async function onScanSuccess(decodedText) {
   // 読み取り音
   playBeep();
 
-  scanner.pause(true);
-
   const status = document.getElementById('status');
   status.textContent = '記録中：' + decodedText;
 
+  // 300ミリ秒後に次の読み取りを許可
+  setTimeout(() => {
+    busy = false;
+  }, 300);
+
+  // スプレッドシートへの保存
   try {
     const body = new URLSearchParams();
     body.append('code', decodedText);
@@ -159,12 +163,6 @@ async function onScanSuccess(decodedText) {
   } catch (error) {
     status.textContent = '保存エラー：' + error.message;
   }
-
-  setTimeout(() => {
-    busy = false;
-    scanner.resume();
-    status.textContent = '次のQRコードを読み取れます';
-  }, 500);
 }
 </script>
 
