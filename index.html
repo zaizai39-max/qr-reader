@@ -58,9 +58,13 @@ let scanner = null;
 let busy = false;
 let audioContext = null;
 
-// 読み取り音
+// ビープ音を生成
 function playBeep() {
   if (!audioContext) return;
+
+  if (audioContext.state !== 'running') {
+    audioContext.resume();
+  }
 
   const oscillator = audioContext.createOscillator();
   const gain = audioContext.createGain();
@@ -68,17 +72,21 @@ function playBeep() {
   oscillator.connect(gain);
   gain.connect(audioContext.destination);
 
-  oscillator.frequency.value = 1000;
   oscillator.type = 'sine';
-
-  gain.gain.setValueAtTime(0.3, audioContext.currentTime);
-  gain.gain.exponentialRampToValueAtTime(
-    0.001,
-    audioContext.currentTime + 0.15
+  oscillator.frequency.setValueAtTime(
+    1200, audioContext.currentTime
   );
 
-  oscillator.start();
-  oscillator.stop(audioContext.currentTime + 0.15);
+  gain.gain.setValueAtTime(
+    0.5, audioContext.currentTime
+  );
+
+  gain.gain.exponentialRampToValueAtTime(
+    0.001, audioContext.currentTime + 0.25
+  );
+
+  oscillator.start(audioContext.currentTime);
+  oscillator.stop(audioContext.currentTime + 0.25);
 }
 
 // カメラ起動
@@ -91,12 +99,15 @@ document.getElementById('startButton').addEventListener('click', async () => {
   status.textContent = 'カメラを起動しています...';
 
   try {
-    // 音声を使えるようにする
-    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    audioContext = new (
+      window.AudioContext || window.webkitAudioContext
+    )();
+
     await audioContext.resume();
 
+    // 起動時にテスト音を鳴らす
     playBeep();
-    
+
     scanner = new Html5Qrcode('reader');
 
     await scanner.start(
