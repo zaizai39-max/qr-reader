@@ -112,7 +112,7 @@ document.getElementById('startButton').addEventListener('click', async () => {
 
     await scanner.start(
       { facingMode: 'environment' },
-      { fps: 10, qrbox: { width: 150, height: 150 } },
+      { fps: 15, qrbox: { width: 150, height: 150 } },
       onScanSuccess
     );
 
@@ -164,7 +164,7 @@ async function onScanSuccess(decodedText) {
     busy = false;
     scanner.resume();
     status.textContent = '次のQRコードを読み取れます';
-  }, 1500);
+  }, 500);
 }
 </script>
 
