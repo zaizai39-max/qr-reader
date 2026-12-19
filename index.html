@@ -1935,7 +1935,7 @@ document.getElementById('startButton').addEventListener('click', async () => {
 
     await scanner.start(
       { facingMode: 'environment' },
-      { fps: 10, qrbox: { width: 250, height: 250 } },
+      { fps: 10, qrbox: { width: 180, height: 180 } },
       onScanSuccess
     );
 
@@ -1949,8 +1949,12 @@ document.getElementById('startButton').addEventListener('click', async () => {
 });
 
 async function onScanSuccess(decodedText) {
+  
   if (busy) return;
   busy = true;
+
+  const beep = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
+  beep.play().catch(() => {});
 
   scanner.pause(true);
   const status = document.getElementById('status');
