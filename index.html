@@ -95,6 +95,8 @@ document.getElementById('startButton').addEventListener('click', async () => {
     audioContext = new (window.AudioContext || window.webkitAudioContext)();
     await audioContext.resume();
 
+    playBeep();
+    
     scanner = new Html5Qrcode('reader');
 
     await scanner.start(
