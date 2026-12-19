@@ -57,9 +57,11 @@ const APP_URL = 'https://script.google.com/macros/s/AKfycbxSPk6wFbPlZQvM0iJBbfGn
 let scanner = null;
 let audioContext = null;
 
-let waitingForClear = false;
-let releaseTimer = null;
-let scanNumber = 0;
+// 保存済みQRデータ
+const savedCodes = new Set();
+
+// 保存処理中のQRデータ
+const savingCodes = new Set();
 
 // ビープ音
 function playBeep() {
@@ -88,22 +90,8 @@ function playBeep() {
     0.001, audioContext.currentTime + 0.25
   );
 
-  oscillator.start(audioContext.currentTime);
+  oscillator.start();
   oscillator.stop(audioContext.currentTime + 0.25);
-}
-
-// QRコードが消えた後、次の読み取りを許可
-function startReleaseTimer() {
-  clearTimeout(releaseTimer);
-
-  releaseTimer = setTimeout(() => {
-    waitingForClear = false;
-    releaseTimer = null;
-
-    document.getElementById('status').textContent =
-      '次のQRコードを読み取れます';
-
-  }, 700);
 }
 
 // カメラ起動
@@ -132,8 +120,7 @@ document.getElementById('startButton').addEventListener('click', async () => {
         qrbox: { width: 150, height: 150 },
         disableFlip: true
       },
-      onScanSuccess,
-      onScanFailure
+      onScanSuccess
     );
 
     status.textContent = '読み取り待機中';
@@ -145,34 +132,23 @@ document.getElementById('startButton').addEventListener('click', async () => {
   }
 });
 
-// QRコードが認識されなかった場合
-function onScanFailure() {
-  if (waitingForClear) {
-    startReleaseTimer();
-  }
-}
-
 // QRコード読み取り成功
 async function onScanSuccess(decodedText) {
 
-  // 前のQRコードがまだ認識される間は登録しない
-  if (waitingForClear) {
-    clearTimeout(releaseTimer);
-    releaseTimer = null;
+  // 保存済み、または保存中なら無視
+  if (savedCodes.has(decodedText) ||
+      savingCodes.has(decodedText)) {
     return;
   }
 
-  // 次の読み取りまでロック
-  waitingForClear = true;
-
-  const currentScan = ++scanNumber;
+  // 保存前にロック
+  savingCodes.add(decodedText);
 
   playBeep();
 
   const status = document.getElementById('status');
   status.textContent = '記録中：' + decodedText;
 
-  // 保存処理
   try {
     const body = new URLSearchParams();
     body.append('code', decodedText);
@@ -188,14 +164,16 @@ async function onScanSuccess(decodedText) {
       throw new Error(result.message);
     }
 
-    if (currentScan === scanNumber) {
-      status.textContent = '✓ 保存完了：' + decodedText;
-    }
+    // 保存成功したデータは二度と登録しない
+    savedCodes.add(decodedText);
+
+    status.textContent = '✓ 保存完了：' + decodedText;
 
   } catch (error) {
-    if (currentScan === scanNumber) {
-      status.textContent = '保存エラー：' + error.message;
-    }
+    status.textContent = '保存エラー：' + error.message;
+
+  } finally {
+    savingCodes.delete(decodedText);
   }
 }
 </script>
