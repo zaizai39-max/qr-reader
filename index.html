@@ -57,8 +57,10 @@ const APP_URL = 'https://script.google.com/macros/s/AKfycbxSPk6wFbPlZQvM0iJBbfGn
 let scanner = null;
 let audioContext = null;
 
-// 読み取り済みデータを記録
-const scannedCodes = new Set();
+let lastCode = '';
+let waitingForClear = false;
+let clearCount = 0;
+let lastClearCheck = 0;
 
 // ビープ音
 function playBeep() {
@@ -91,6 +93,30 @@ function playBeep() {
   oscillator.stop(audioContext.currentTime + 0.25);
 }
 
+// QRコードが画面から消えたか確認
+function checkClear() {
+  if (!waitingForClear) return;
+
+  const now = Date.now();
+
+  // 確認間隔を制御
+  if (now - lastClearCheck < 100) return;
+  lastClearCheck = now;
+
+  clearCount++;
+
+  // 読み取り成功後、一定時間経過してから
+  // 次のQRコードを受け付ける
+  if (clearCount >= 10) {
+    waitingForClear = false;
+    lastCode = '';
+    clearCount = 0;
+
+    document.getElementById('status').textContent =
+      '次のQRコードを読み取れます';
+  }
+}
+
 // カメラ起動
 document.getElementById('startButton').addEventListener('click', async () => {
 
@@ -106,8 +132,6 @@ document.getElementById('startButton').addEventListener('click', async () => {
     )();
 
     await audioContext.resume();
-
-    // 起動時のテスト音
     playBeep();
 
     scanner = new Html5Qrcode('reader');
@@ -119,7 +143,8 @@ document.getElementById('startButton').addEventListener('click', async () => {
         qrbox: { width: 150, height: 150 },
         disableFlip: true
       },
-      onScanSuccess
+      onScanSuccess,
+      onScanFailure
     );
 
     status.textContent = '読み取り待機中';
@@ -131,16 +156,24 @@ document.getElementById('startButton').addEventListener('click', async () => {
   }
 });
 
+// QRコード読み取り失敗時
+function onScanFailure() {
+  if (waitingForClear) {
+    checkClear();
+  }
+}
+
 // QRコード読み取り成功
 async function onScanSuccess(decodedText) {
 
-  // 同じデータはこのページを開いている間、再登録しない
-  if (scannedCodes.has(decodedText)) return;
+  // 前のQRコードがまだ画面にある場合は無視
+  if (waitingForClear) return;
 
-  // 保存開始前に登録済みにする
-  scannedCodes.add(decodedText);
+  lastCode = decodedText;
+  waitingForClear = true;
+  clearCount = 0;
+  lastClearCheck = Date.now();
 
-  // 読み取り音
   playBeep();
 
   const status = document.getElementById('status');
@@ -164,8 +197,6 @@ async function onScanSuccess(decodedText) {
     status.textContent = '✓ 保存完了：' + decodedText;
 
   } catch (error) {
-    // 保存に失敗した場合は再読み取りできるようにする
-    scannedCodes.delete(decodedText);
     status.textContent = '保存エラー：' + error.message;
   }
 }
