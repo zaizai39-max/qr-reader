@@ -57,10 +57,9 @@ const APP_URL = 'https://script.google.com/macros/s/AKfycbxSPk6wFbPlZQvM0iJBbfGn
 let scanner = null;
 let audioContext = null;
 
-let lastCode = '';
 let waitingForClear = false;
-let clearCount = 0;
-let lastClearCheck = 0;
+let releaseTimer = null;
+let scanNumber = 0;
 
 // ビープ音
 function playBeep() {
@@ -93,28 +92,18 @@ function playBeep() {
   oscillator.stop(audioContext.currentTime + 0.25);
 }
 
-// QRコードが画面から消えたか確認
-function checkClear() {
-  if (!waitingForClear) return;
+// QRコードが消えた後、次の読み取りを許可
+function startReleaseTimer() {
+  clearTimeout(releaseTimer);
 
-  const now = Date.now();
-
-  // 確認間隔を制御
-  if (now - lastClearCheck < 100) return;
-  lastClearCheck = now;
-
-  clearCount++;
-
-  // 読み取り成功後、一定時間経過してから
-  // 次のQRコードを受け付ける
-  if (clearCount >= 10) {
+  releaseTimer = setTimeout(() => {
     waitingForClear = false;
-    lastCode = '';
-    clearCount = 0;
+    releaseTimer = null;
 
     document.getElementById('status').textContent =
       '次のQRコードを読み取れます';
-  }
+
+  }, 700);
 }
 
 // カメラ起動
@@ -156,29 +145,34 @@ document.getElementById('startButton').addEventListener('click', async () => {
   }
 });
 
-// QRコード読み取り失敗時
+// QRコードが認識されなかった場合
 function onScanFailure() {
   if (waitingForClear) {
-    checkClear();
+    startReleaseTimer();
   }
 }
 
 // QRコード読み取り成功
 async function onScanSuccess(decodedText) {
 
-  // 前のQRコードがまだ画面にある場合は無視
-  if (waitingForClear) return;
+  // 前のQRコードがまだ認識される間は登録しない
+  if (waitingForClear) {
+    clearTimeout(releaseTimer);
+    releaseTimer = null;
+    return;
+  }
 
-  lastCode = decodedText;
+  // 次の読み取りまでロック
   waitingForClear = true;
-  clearCount = 0;
-  lastClearCheck = Date.now();
+
+  const currentScan = ++scanNumber;
 
   playBeep();
 
   const status = document.getElementById('status');
   status.textContent = '記録中：' + decodedText;
 
+  // 保存処理
   try {
     const body = new URLSearchParams();
     body.append('code', decodedText);
@@ -194,10 +188,14 @@ async function onScanSuccess(decodedText) {
       throw new Error(result.message);
     }
 
-    status.textContent = '✓ 保存完了：' + decodedText;
+    if (currentScan === scanNumber) {
+      status.textContent = '✓ 保存完了：' + decodedText;
+    }
 
   } catch (error) {
-    status.textContent = '保存エラー：' + error.message;
+    if (currentScan === scanNumber) {
+      status.textContent = '保存エラー：' + error.message;
+    }
   }
 }
 </script>
